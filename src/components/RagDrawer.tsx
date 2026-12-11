@@ -221,13 +221,24 @@ export function RagDrawer({ open, onClose }: RagDrawerProps) {
                   {msg.sources.map((src) =>
                     src.slug ? (
                       <Link
-                        key={`${msg.id}-${src.slug}`}
+                        key={`${msg.id}-${src.slug}-${src.sourceType}`}
                         href={`/projects/${src.slug}`}
                         onClick={onClose}
                         className="rounded border border-accent/40 bg-accent/10 px-2 py-0.5 font-mono text-[10px] text-accent hover:bg-accent/20"
                       >
                         /{src.slug}
+                        {src.sourceType === 'report' ? ' (report)' : ''}
                       </Link>
+                    ) : src.url ? (
+                      <a
+                        key={`${msg.id}-${src.url}`}
+                        href={src.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="rounded border border-secondary/40 bg-secondary/10 px-2 py-0.5 font-mono text-[10px] text-secondary hover:bg-secondary/20"
+                      >
+                        {src.title}
+                      </a>
                     ) : (
                       <span
                         key={`${msg.id}-${src.title}`}

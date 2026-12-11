@@ -57,7 +57,8 @@ body {
 }
 
 .card-base {
-  background-color: var(--surface);
+  background-color: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(8px);
   border: 1px solid var(--border);
   border-radius: 12px;
 }

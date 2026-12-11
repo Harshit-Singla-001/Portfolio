@@ -5,6 +5,7 @@ export interface ProjectLinks {
   github: string;
   demo: string;
   live: string;
+  report?: string;
 }
 
 export interface Project {

@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { NextRequest } from 'next/server';
+import { projects } from '@/lib/data';
+import { fetchGitHubReportChunks } from '@/lib/rag/github-loader';
 import { extractSources, retrieveTopChunks, synthesizeLocalAnswer } from '@/lib/rag/retriever';
 import type { RagIndex } from '@/lib/rag/types';
 
@@ -141,8 +143,14 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  const index = loadRagIndex();
-  const retrieved = retrieveTopChunks(index, query, 4);
+  const baseIndex = loadRagIndex();
+  const githubChunks = await fetchGitHubReportChunks(query, projects, baseIndex.idf);
+  const combinedIndex: RagIndex =
+    githubChunks.length > 0
+      ? { ...baseIndex, chunks: [...githubChunks, ...baseIndex.chunks] }
+      : baseIndex;
+
+  const retrieved = retrieveTopChunks(combinedIndex, query, 5);
   const sources = extractSources(retrieved);
   const context = retrieved
     .map(

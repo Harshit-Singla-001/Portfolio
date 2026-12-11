@@ -61,6 +61,7 @@ export function extractSources(retrieved: RetrievedChunk[]): RagSource[] {
       slug: chunk.slug,
       title: chunk.title,
       sourceType: chunk.sourceType,
+      url: chunk.url,
       score: Number(score.toFixed(3)),
     });
   }

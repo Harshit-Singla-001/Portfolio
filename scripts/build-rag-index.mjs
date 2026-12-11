@@ -134,6 +134,32 @@ function main() {
     }
   }
 
+  // Optional project reports & resume docs in content/reports/
+  const reportsDir = path.join(CONTENT_DIR, 'reports');
+  const projectSlugs = new Set(projects.map((p) => p.slug));
+  if (fs.existsSync(reportsDir)) {
+    for (const file of fs.readdirSync(reportsDir)) {
+      if (file.toLowerCase() === 'readme.md') continue;
+      if (!file.endsWith('.md') && !file.endsWith('.mdx') && !file.endsWith('.txt')) continue;
+      const content = fs.readFileSync(path.join(reportsDir, file), 'utf-8');
+      const baseSlug = file.replace(/\.(mdx?|txt)$/, '');
+      const matchedProject = projectSlugs.has(baseSlug)
+        ? projects.find((p) => p.slug === baseSlug)
+        : undefined;
+
+      chunkText(content).forEach((part, idx) => {
+        rawChunks.push({
+          id: `report-${baseSlug}-${idx}`,
+          sourceType: 'report',
+          slug: matchedProject?.slug,
+          title: matchedProject ? `${matchedProject.title} Report` : `Report: ${baseSlug}`,
+          text: part,
+          tags: matchedProject ? [...matchedProject.tags, 'report', baseSlug] : ['report', baseSlug],
+        });
+      });
+    }
+  }
+
   // Compute IDF across all chunks
   const df = {};
   const tokenizedChunks = rawChunks.map((chunk) => {

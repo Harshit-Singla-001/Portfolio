@@ -9,6 +9,7 @@ import { CommandPalette } from './CommandPalette';
 import { Header } from './Header';
 import { Hero } from './Hero';
 import { NetworkBento } from './NetworkBento';
+import { ParticleBackground } from './ParticleBackground';
 import { RagDrawer } from './RagDrawer';
 import { ResumeSection } from './ResumeSection';
 
@@ -57,8 +58,10 @@ export function PortfolioShell() {
     projects.find((p) => p.slug === selectedSlug) ?? projects[0];
 
   return (
-    <div className="min-h-screen bg-bg text-text">
-      <Header onOpenPalette={() => setPaletteOpen(true)} />
+    <div className="relative min-h-screen bg-bg text-text">
+      <ParticleBackground />
+      <div className="relative z-10">
+        <Header onOpenPalette={() => setPaletteOpen(true)} />
 
       <main>
         <Hero />
@@ -133,6 +136,7 @@ export function PortfolioShell() {
       />
 
       <RagDrawer open={ragOpen} onClose={() => setRagOpen(false)} />
+      </div>
     </div>
   );
 }
