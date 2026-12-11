@@ -1,0 +1,115 @@
+import { buildSparseQueryVector, cosineDense, cosineSparse, tokenize } from './tokenizer';
+import type { RagChunk, RagIndex, RagSource } from './types';
+
+export interface RetrievedChunk {
+  chunk: RagChunk;
+  score: number;
+}
+
+/**
+ * Modular Hybrid Retriever:
+ * - Uses dense cosine similarity if queryEmbedding + chunk embeddings are present
+ * - Combines with sparse TF-IDF cosine + exact tag/title boost
+ * - Designed so a future reranker or external vector DB can drop in cleanly
+ */
+export function retrieveTopChunks(
+  index: RagIndex,
+  query: string,
+  topK = 4,
+  queryEmbedding?: number[]
+): RetrievedChunk[] {
+  const queryVec = buildSparseQueryVector(query, index.idf);
+  const queryTokens = new Set(tokenize(query));
+
+  const scored = index.chunks.map((chunk) => {
+    const sparseScore = cosineSparse(queryVec, chunk.sparseVector);
+    const denseScore =
+      queryEmbedding && chunk.embedding
+        ? cosineDense(queryEmbedding, chunk.embedding)
+        : 0;
+
+    let tagBoost = 0;
+    const lowerTitle = chunk.title.toLowerCase();
+    for (const token of Array.from(queryTokens)) {
+      if (lowerTitle.includes(token)) tagBoost += 0.14;
+      if (chunk.tags.some((t) => t.toLowerCase().includes(token))) tagBoost += 0.1;
+    }
+
+    const combined =
+      queryEmbedding && chunk.embedding
+        ? denseScore * 0.65 + sparseScore * 0.25 + Math.min(tagBoost, 0.35)
+        : sparseScore * 0.78 + Math.min(tagBoost, 0.35);
+
+    return { chunk, score: combined };
+  });
+
+  return scored
+    .filter((item) => item.score > 0.03)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, topK);
+}
+
+export function extractSources(retrieved: RetrievedChunk[]): RagSource[] {
+  const seen = new Set<string>();
+  const sources: RagSource[] = [];
+
+  for (const { chunk, score } of retrieved) {
+    const key = chunk.slug ? `project:${chunk.slug}` : `${chunk.sourceType}:${chunk.title}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    sources.push({
+      slug: chunk.slug,
+      title: chunk.title,
+      sourceType: chunk.sourceType,
+      score: Number(score.toFixed(3)),
+    });
+  }
+  return sources;
+}
+
+/**
+ * Deterministic local grounded synthesizer when no external LLM API is configured.
+ * Answers strictly from retrieved chunks and cites project slugs.
+ */
+export function synthesizeLocalAnswer(query: string, retrieved: RetrievedChunk[]): string {
+  if (retrieved.length === 0) {
+    return (
+      "I couldn't find a direct match in Harshit Singla's portfolio index for that query. " +
+      'Try asking about his Windows Task Manager, AI Interview Preparation System, Customer Segmentation, OCRS, DBMS Library System, or his B.Tech AI & Data Science background.'
+    );
+  }
+
+  const lines: string[] = [];
+  const top = retrieved[0];
+
+  lines.push(`Based on Harshit's portfolio (${top.chunk.title}):`);
+
+  const seenBullets = new Set<string>();
+  for (const { chunk } of retrieved.slice(0, 3)) {
+    const sentences = chunk.text
+      .split(/(?<=[.!?])\s+/)
+      .map((s) => s.trim())
+      .filter((s) => s.length > 20);
+
+    const qTokens = new Set(tokenize(query));
+    let bestSentence = sentences[0] ?? chunk.text.slice(0, 220);
+    let bestHits = -1;
+
+    for (const s of sentences) {
+      const sTokens = tokenize(s);
+      const hits = sTokens.filter((t) => qTokens.has(t)).length;
+      if (hits > bestHits) {
+        bestHits = hits;
+        bestSentence = s;
+      }
+    }
+
+    if (!seenBullets.has(bestSentence)) {
+      seenBullets.add(bestSentence);
+      const cite = chunk.slug ? ` [${chunk.slug}]` : '';
+      lines.push(`• ${bestSentence}${cite}`);
+    }
+  }
+
+  return lines.join('\n\n');
+}

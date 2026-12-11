@@ -1,0 +1,90 @@
+[
+  {
+    "id": "ai",
+    "label": "AI Engineer",
+    "shortLabel": "AI",
+    "pdfFilename": "harshit-singla-ai-engineer.pdf",
+    "summary": "B.Tech AI & Data Science undergraduate (8.74 CGPA) building structured LLM workflows, RAG-ready retrieval pipelines, and data-driven applications.",
+    "skills": [
+      "Python",
+      "Prompt Engineering & Rubric Eval",
+      "RAG Architecture & Vector Search",
+      "C++",
+      "Scikit-learn & Pandas",
+      "SQL / MySQL",
+      "React.js & Node.js"
+    ],
+    "projectSlugs": [
+      "ai-interview-prep",
+      "customer-segmentation",
+      "task-manager",
+      "online-crime-reporting"
+    ]
+  },
+  {
+    "id": "ml",
+    "label": "ML Engineer",
+    "shortLabel": "ML",
+    "pdfFilename": "harshit-singla-ml-engineer.pdf",
+    "summary": "B.Tech AI & Data Science student focused on feature engineering, unsupervised clustering, data preprocessing, and reproducible Python ML pipelines.",
+    "skills": [
+      "Python",
+      "Scikit-learn",
+      "Pandas & NumPy",
+      "Feature Engineering (RFM / PCA)",
+      "DSA (Python & C++)",
+      "SQL / MySQL",
+      "Pillow / Image Pipelines"
+    ],
+    "projectSlugs": [
+      "customer-segmentation",
+      "ai-interview-prep",
+      "python-image-manager",
+      "task-manager"
+    ]
+  },
+  {
+    "id": "fs",
+    "label": "Full-Stack",
+    "shortLabel": "Full-Stack",
+    "pdfFilename": "harshit-singla-full-stack.pdf",
+    "summary": "Full-stack developer building MERN web applications, normalized MySQL databases, and role-based REST APIs with clean TypeScript/React interfaces.",
+    "skills": [
+      "React.js",
+      "Node.js & Express",
+      "MongoDB",
+      "MySQL & SQL (3NF / ACID)",
+      "JavaScript / HTML / CSS",
+      "Python",
+      "REST APIs & RBAC"
+    ],
+    "projectSlugs": [
+      "online-crime-reporting",
+      "library-management-dbms",
+      "ai-interview-prep",
+      "task-manager"
+    ]
+  },
+  {
+    "id": "sys",
+    "label": "Systems / OS",
+    "shortLabel": "Systems/OS",
+    "pdfFilename": "harshit-singla-systems-os.pdf",
+    "summary": "Systems-oriented developer with hands-on C++, Win32 API process management, OS handle lifecycle control, and relational database internals.",
+    "skills": [
+      "C / C++ (Advanced DSA)",
+      "Win32 API & OS Internals",
+      "Python 3 & PySide6",
+      "MySQL & Transaction Safety",
+      "File System Automation",
+      "Java",
+      "Git & GitHub"
+    ],
+    "projectSlugs": [
+      "task-manager",
+      "python-image-manager",
+      "library-management-dbms",
+      "online-crime-reporting"
+    ]
+  }
+]

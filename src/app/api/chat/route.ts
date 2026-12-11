@@ -1,0 +1,169 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { NextRequest } from 'next/server';
+import { extractSources, retrieveTopChunks, synthesizeLocalAnswer } from '@/lib/rag/retriever';
+import type { RagIndex } from '@/lib/rag/types';
+
+// Simple per-IP sliding-window rate limiter (20 req/min)
+const rateMap = new Map<string, number[]>();
+const WINDOW_MS = 60_000;
+const MAX_REQUESTS = 20;
+
+function isRateLimited(ip: string): boolean {
+  const now = Date.now();
+  const timestamps = (rateMap.get(ip) ?? []).filter((t) => now - t < WINDOW_MS);
+  if (timestamps.length >= MAX_REQUESTS) {
+    rateMap.set(ip, timestamps);
+    return true;
+  }
+  timestamps.push(now);
+  rateMap.set(ip, timestamps);
+  return false;
+}
+
+function loadRagIndex(): RagIndex {
+  const indexPath = path.join(process.cwd(), 'public', 'rag-index.json');
+  return JSON.parse(fs.readFileSync(indexPath, 'utf-8')) as RagIndex;
+}
+
+async function callExternalLlm(
+  query: string,
+  context: string
+): Promise<string | null> {
+  const systemPrompt =
+    "You are Harshit Singla's portfolio assistant. Answer ONLY from the provided context. " +
+    'Be concise, technical, and cite project slugs in brackets like [task-manager]. ' +
+    'If the context does not contain the answer, say so clearly.';
+
+  const geminiKey = process.env.GEMINI_API_KEY;
+  if (geminiKey) {
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiKey}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [
+              {
+                role: 'user',
+                parts: [{ text: `${systemPrompt}\n\nContext:\n${context}\n\nQuestion: ${query}` }],
+              },
+            ],
+            generationConfig: { temperature: 0.2, maxOutputTokens: 450 },
+          }),
+        }
+      );
+      if (res.ok) {
+        const data = await res.json();
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (text) return text;
+      }
+    } catch {
+      // Fall through to OpenAI or local fallback
+    }
+  }
+
+  const openaiKey = process.env.OPENAI_API_KEY;
+  if (openaiKey) {
+    try {
+      const res = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${openaiKey}`,
+        },
+        body: JSON.stringify({
+          model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
+          temperature: 0.2,
+          max_tokens: 450,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: `Context:\n${context}\n\nQuestion: ${query}` },
+          ],
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const text = data?.choices?.[0]?.message?.content;
+        if (text) return text;
+      }
+    } catch {
+      // Fall through to local fallback
+    }
+  }
+
+  return null;
+}
+
+export async function POST(req: NextRequest) {
+  const ip =
+    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+    req.headers.get('x-real-ip') ||
+    'unknown';
+
+  if (isRateLimited(ip)) {
+    return new Response(
+      JSON.stringify({ error: 'Rate limit exceeded. Please wait a minute.' }),
+      { status: 429, headers: { 'Content-Type': 'application/json' } }
+    );
+  }
+
+  let query = '';
+  try {
+    const body = await req.json();
+    query = typeof body?.query === 'string' ? body.query.trim().slice(0, 500) : '';
+  } catch {
+    return new Response(JSON.stringify({ error: 'Invalid JSON body' }), {
+      status: 400,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
+  if (!query) {
+    return new Response(JSON.stringify({ error: 'Query is required' }), {
+      status: 400,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
+  const index = loadRagIndex();
+  const retrieved = retrieveTopChunks(index, query, 4);
+  const sources = extractSources(retrieved);
+  const context = retrieved
+    .map(
+      ({ chunk }, i) =>
+        `[${i + 1}] (${chunk.sourceType}${chunk.slug ? `:${chunk.slug}` : ''}) ${chunk.title}\n${chunk.text}`
+    )
+    .join('\n\n');
+
+  const llmAnswer = await callExternalLlm(query, context);
+  const answer = llmAnswer ?? synthesizeLocalAnswer(query, retrieved);
+  const mode = llmAnswer ? 'api' : 'local-rag';
+
+  const encoder = new TextEncoder();
+  const words = answer.split(/(\s+)/);
+
+  const stream = new ReadableStream({
+    async start(controller) {
+      controller.enqueue(
+        encoder.encode(JSON.stringify({ type: 'meta', sources, mode }) + '\n')
+      );
+      for (const token of words) {
+        controller.enqueue(
+          encoder.encode(JSON.stringify({ type: 'token', content: token }) + '\n')
+        );
+        await new Promise((r) => setTimeout(r, 12));
+      }
+      controller.enqueue(encoder.encode(JSON.stringify({ type: 'done' }) + '\n'));
+      controller.close();
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      'Content-Type': 'application/x-ndjson; charset=utf-8',
+      'Cache-Control': 'no-store',
+    },
+  });
+}

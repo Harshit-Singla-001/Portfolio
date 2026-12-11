@@ -1,0 +1,47 @@
+{
+  "name": "Harshit Singla",
+  "handle": "harshit-singla",
+  "tagline": "AI & Data Science undergraduate engineering intelligent systems, ML pipelines, and full-stack software.",
+  "location": "Fatehgarh Sahib, Punjab, India",
+  "email": "singlaharshit480@gmail.com",
+  "github": "https://github.com/Harshit-Singla-001",
+  "linkedin": "https://www.linkedin.com/in/harshit-singla001",
+  "lastUpdated": "2026-12-11",
+  "summary": "Dedicated and goal-driven AI & Data Science undergraduate (8.74 CGPA) with hands-on experience across Python, C++, Data Structures, MERN full-stack development, and Windows OS internals.",
+  "education": [
+    {
+      "degree": "Bachelor of Technology in Artificial Intelligence & Data Science",
+      "institution": "Chandigarh Group of Colleges, Landran",
+      "period": "2024 – 2028",
+      "score": "8.74 CGPA (till 4th semester)"
+    },
+    {
+      "degree": "Intermediate (CBSE)",
+      "institution": "Saint Farid Public School, Mandi Gobindgarh, Punjab",
+      "period": "2023 – 2024",
+      "score": "89%"
+    },
+    {
+      "degree": "Matriculation (CBSE)",
+      "institution": "Saint Farid Public School, Mandi Gobindgarh, Punjab",
+      "period": "2021 – 2022",
+      "score": "92.2%"
+    }
+  ],
+  "skills": {
+    "languages": ["C", "C++", "Python", "Java", "JavaScript", "SQL", "HTML", "CSS"],
+    "frameworksAndDb": ["React.js", "Node.js", "MongoDB", "MySQL", "PySide6"],
+    "systemsAndTools": ["Windows APIs", "Git & GitHub", "VS Code"],
+    "interests": ["Artificial Intelligence", "Data Analytics", "Operating Systems"]
+  },
+  "achievements": [
+    "Solved 100+ programming problems across LeetCode, HackerRank, and GeeksforGeeks.",
+    "Maintained consistent daily programming practice with regular GitHub contributions."
+  ],
+  "certifications": [
+    "NPTEL – Programming, DSA using Python (March 2025)",
+    "Advanced DSA in C++ (March 2026)",
+    "TCIL IT – Full Stack Development using MERN (June 2026)"
+  ],
+  "languagesKnown": ["English", "Hindi", "Punjabi"]
+}

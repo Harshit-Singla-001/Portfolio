@@ -1,0 +1,273 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { Send, Sparkles, X } from 'lucide-react';
+import { extractSources, retrieveTopChunks, synthesizeLocalAnswer } from '@/lib/rag/retriever';
+import type { RagIndex, RagSource } from '@/lib/rag/types';
+
+interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  sources?: RagSource[];
+  mode?: 'api' | 'local-rag';
+}
+
+const SUGGESTED_PROMPTS = [
+  'What went wrong in the Windows Task Manager project?',
+  'How does the Customer Segmentation ML pipeline work?',
+  'Summarize Harshit’s AI, DBMS, and full-stack experience.',
+];
+
+interface RagDrawerProps {
+  open: boolean;
+  onClose: () => void;
+}
+
+export function RagDrawer({ open, onClose }: RagDrawerProps) {
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [input, setInput] = useState('');
+  const [loading, setLoading] = useState(false);
+  const indexRef = useRef<RagIndex | null>(null);
+  const bottomRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
+
+  const loadLocalIndex = async (): Promise<RagIndex> => {
+    if (indexRef.current) return indexRef.current;
+    const base = process.env.NEXT_PUBLIC_BASE_PATH || '';
+    const res = await fetch(`${base}/rag-index.json`);
+    const data = (await res.json()) as RagIndex;
+    indexRef.current = data;
+    return data;
+  };
+
+  const askQuestion = async (rawQuery: string) => {
+    const query = rawQuery.trim();
+    if (!query || loading) return;
+
+    const userMsg: ChatMessage = {
+      id: `u-${Date.now()}`,
+      role: 'user',
+      content: query,
+    };
+    const assistantId = `a-${Date.now()}`;
+    setMessages((prev) => [
+      ...prev,
+      userMsg,
+      { id: assistantId, role: 'assistant', content: '' },
+    ]);
+    setInput('');
+    setLoading(true);
+
+    try {
+      const apiEndpoint = process.env.NEXT_PUBLIC_RAG_API_URL || '/api/chat';
+      let handledByApi = false;
+
+      try {
+        const res = await fetch(apiEndpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query }),
+        });
+
+        if (res.ok && res.body) {
+          handledByApi = true;
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = '';
+
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split('\n');
+            buffer = lines.pop() ?? '';
+
+            for (const line of lines) {
+              if (!line.trim()) continue;
+              const event = JSON.parse(line) as {
+                type: 'meta' | 'token' | 'done';
+                sources?: RagSource[];
+                mode?: 'api' | 'local-rag';
+                content?: string;
+              };
+              if (event.type === 'meta') {
+                setMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === assistantId
+                      ? { ...m, sources: event.sources, mode: event.mode }
+                      : m
+                  )
+                );
+              } else if (event.type === 'token' && event.content) {
+                setMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === assistantId
+                      ? { ...m, content: m.content + event.content }
+                      : m
+                  )
+                );
+              }
+            }
+          }
+        }
+      } catch {
+        // Expected on static GitHub Pages where /api/chat does not exist
+      }
+
+      if (!handledByApi) {
+        const index = await loadLocalIndex();
+        const retrieved = retrieveTopChunks(index, query, 4);
+        const sources = extractSources(retrieved);
+        const answer = synthesizeLocalAnswer(query, retrieved);
+
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantId ? { ...m, sources, mode: 'local-rag' } : m
+          )
+        );
+
+        const tokens = answer.split(/(\s+)/);
+        for (const token of tokens) {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantId ? { ...m, content: m.content + token } : m
+            )
+          );
+          await new Promise((r) => setTimeout(r, 10));
+        }
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (!open) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-end bg-black/50 p-4 backdrop-blur-xs sm:p-6"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Portfolio RAG Assistant"
+      onClick={onClose}
+    >
+      <div
+        className="card-base flex h-[78vh] w-full max-w-lg flex-col overflow-hidden bg-surface shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between border-b border-border px-4 py-3">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-4 w-4 text-accent" />
+            <div>
+              <h2 className="font-mono text-xs font-semibold text-text">
+                rag://portfolio-assistant
+              </h2>
+              <p className="font-mono text-[10px] text-muted">
+                Grounded over projects.json, roles.json &amp; resume
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close RAG assistant"
+            className="rounded p-1 text-muted hover:text-text"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="flex-1 space-y-4 overflow-y-auto p-4">
+          {messages.length === 0 && (
+            <div className="space-y-3">
+              <p className="text-xs text-muted">
+                Ask anything about Harshit&apos;s projects, metrics, bugs fixed, or skills.
+              </p>
+              <div className="flex flex-col gap-2">
+                {SUGGESTED_PROMPTS.map((prompt) => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    onClick={() => askQuestion(prompt)}
+                    className="rounded-lg border border-border bg-bg px-3 py-2 text-left text-xs text-text transition-colors duration-fast hover:border-accent/50"
+                  >
+                    {prompt}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {messages.map((msg) => (
+            <div
+              key={msg.id}
+              className={`rounded-lg border p-3 text-sm ${
+                msg.role === 'user'
+                  ? 'ml-8 border-secondary/40 bg-secondary/10 text-text'
+                  : 'mr-4 border-border bg-bg text-text'
+              }`}
+            >
+              <p className="whitespace-pre-wrap leading-relaxed">
+                {msg.content || (loading ? 'retrieving…' : '')}
+              </p>
+
+              {msg.sources && msg.sources.length > 0 && (
+                <div className="mt-3 flex flex-wrap gap-1.5 border-t border-border pt-2">
+                  {msg.sources.map((src) =>
+                    src.slug ? (
+                      <Link
+                        key={`${msg.id}-${src.slug}`}
+                        href={`/projects/${src.slug}`}
+                        onClick={onClose}
+                        className="rounded border border-accent/40 bg-accent/10 px-2 py-0.5 font-mono text-[10px] text-accent hover:bg-accent/20"
+                      >
+                        /{src.slug}
+                      </Link>
+                    ) : (
+                      <span
+                        key={`${msg.id}-${src.title}`}
+                        className="rounded border border-border bg-surface px-2 py-0.5 font-mono text-[10px] text-muted"
+                      >
+                        {src.title}
+                      </span>
+                    )
+                  )}
+                </div>
+              )}
+            </div>
+          ))}
+          <div ref={bottomRef} />
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            askQuestion(input);
+          }}
+          className="flex items-center gap-2 border-t border-border p-3"
+        >
+          <input
+            type="text"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="Ask about a project, stack, or metric..."
+            className="w-full rounded-lg border border-border bg-bg px-3 py-2 text-xs text-text placeholder:text-muted focus:border-accent focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={loading || !input.trim()}
+            aria-label="Send query"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent text-slate-950 disabled:opacity-40"
+          >
+            <Send className="h-3.5 w-3.5" />
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
