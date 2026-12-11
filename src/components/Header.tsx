@@ -23,18 +23,18 @@ export function Header({ onOpenPalette }: HeaderProps) {
         </Link>
 
         <nav aria-label="Primary" className="hidden items-center gap-6 text-sm text-muted sm:flex">
-          <a href="/#network" className="transition-colors duration-fast hover:text-text">
+          <Link href="/#network" className="transition-colors duration-fast hover:text-text">
             Projects
-          </a>
-          <a href="/#case-study" className="transition-colors duration-fast hover:text-text">
+          </Link>
+          <Link href="/#case-study" className="transition-colors duration-fast hover:text-text">
             Case Studies
-          </a>
-          <a href="/#resume" className="transition-colors duration-fast hover:text-text">
+          </Link>
+          <Link href="/#resume" className="transition-colors duration-fast hover:text-text">
             Resume
-          </a>
-          <a href="/#footer" className="transition-colors duration-fast hover:text-text">
+          </Link>
+          <Link href="/#footer" className="transition-colors duration-fast hover:text-text">
             Contact
-          </a>
+          </Link>
         </nav>
 
         <div className="flex items-center gap-2">

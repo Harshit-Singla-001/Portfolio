@@ -27,9 +27,10 @@ jobs:
       - name: Build static export
         run: |
           if [[ "${{ github.event.repository.name }}" != *.github.io ]]; then
-            echo "NEXT_PUBLIC_BASE_PATH=/${{ github.event.repository.name }}" >> $GITHUB_ENV
+            export NEXT_PUBLIC_BASE_PATH="/${{ github.event.repository.name }}"
           fi
           npm run build:gh-pages
+          touch out/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:
           path: ./out
