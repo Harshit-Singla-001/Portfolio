@@ -96,6 +96,20 @@ async function callExternalLlm(
   return null;
 }
 
+const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || '*';
+
+function corsHeaders() {
+  return {
+    'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+  };
+}
+
+export async function OPTIONS() {
+  return new Response(null, { status: 204, headers: corsHeaders() });
+}
+
 export async function POST(req: NextRequest) {
   const ip =
     req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
@@ -105,7 +119,7 @@ export async function POST(req: NextRequest) {
   if (isRateLimited(ip)) {
     return new Response(
       JSON.stringify({ error: 'Rate limit exceeded. Please wait a minute.' }),
-      { status: 429, headers: { 'Content-Type': 'application/json' } }
+      { status: 429, headers: { 'Content-Type': 'application/json', ...corsHeaders() } }
     );
   }
 
@@ -116,14 +130,14 @@ export async function POST(req: NextRequest) {
   } catch {
     return new Response(JSON.stringify({ error: 'Invalid JSON body' }), {
       status: 400,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...corsHeaders() },
     });
   }
 
   if (!query) {
     return new Response(JSON.stringify({ error: 'Query is required' }), {
       status: 400,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...corsHeaders() },
     });
   }
 
@@ -164,6 +178,7 @@ export async function POST(req: NextRequest) {
     headers: {
       'Content-Type': 'application/x-ndjson; charset=utf-8',
       'Cache-Control': 'no-store',
+      ...corsHeaders(),
     },
   });
 }
