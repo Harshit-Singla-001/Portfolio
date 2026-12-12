@@ -2,22 +2,24 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Send, Sparkles, X } from 'lucide-react';
-import { extractSources, retrieveTopChunks, synthesizeLocalAnswer } from '@/lib/rag/retriever';
-import type { RagIndex, RagSource } from '@/lib/rag/types';
+import { Send, Sparkles, Trash2, X } from 'lucide-react';
+import { retrieveTopChunks, synthesizeLocalAnswer } from '@/lib/rag/retriever';
+import type { RagIndex } from '@/lib/rag/types';
 
 interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
-  sources?: RagSource[];
-  mode?: 'api' | 'local-rag';
 }
+
+const STORAGE_KEY = 'hs_portfolio_chat_v1';
+const MAX_STORED_MESSAGES = 24;
+const CONTEXT_WINDOW_TURNS = 8;
 
 const SUGGESTED_PROMPTS = [
   'What went wrong in the Windows Task Manager project?',
-  'How does the Customer Segmentation ML pipeline work?',
-  'Summarize Harshit’s AI, DBMS, and full-stack experience.',
+  'Explain the Image Manager hybrid architecture.',
+  'Summarize Harshit’s AI, ML, and full-stack experience.',
 ];
 
 const KNOWN_SLUGS = new Set([
@@ -197,9 +199,59 @@ export function RagDrawer({ open, onClose }: RagDrawerProps) {
   const indexRef = useRef<RagIndex | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
+  // Restore compact conversation history from sessionStorage
+  useEffect(() => {
+    try {
+      const raw = window.sessionStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as { r: 'u' | 'a'; c: string }[];
+      if (Array.isArray(parsed)) {
+        setMessages(
+          parsed.map((item, idx) => ({
+            id: `restored-${idx}`,
+            role: item.r === 'u' ? 'user' : 'assistant',
+            content: item.c,
+          }))
+        );
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  // Persist compact history to sessionStorage whenever messages settle
+  useEffect(() => {
+    if (loading) return;
+    try {
+      const compact = messages
+        .filter((m) => m.content.trim().length > 0)
+        .slice(-MAX_STORED_MESSAGES)
+        .map((m) => ({
+          r: m.role === 'user' ? 'u' : 'a',
+          c: m.content,
+        }));
+      if (compact.length > 0) {
+        window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(compact));
+      } else {
+        window.sessionStorage.removeItem(STORAGE_KEY);
+      }
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [messages, loading]);
+
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
+
+  const clearHistory = () => {
+    setMessages([]);
+    try {
+      window.sessionStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // Ignore
+    }
+  };
 
   const loadLocalIndex = async (): Promise<RagIndex> => {
     if (indexRef.current) return indexRef.current;
@@ -213,6 +265,11 @@ export function RagDrawer({ open, onClose }: RagDrawerProps) {
   const askQuestion = async (rawQuery: string) => {
     const query = rawQuery.trim();
     if (!query || loading) return;
+
+    const historyPayload = messages
+      .filter((m) => m.content.trim().length > 0)
+      .slice(-CONTEXT_WINDOW_TURNS)
+      .map((m) => ({ role: m.role, content: m.content.slice(0, 800) }));
 
     const userMsg: ChatMessage = {
       id: `u-${Date.now()}`,
@@ -236,7 +293,7 @@ export function RagDrawer({ open, onClose }: RagDrawerProps) {
         const res = await fetch(apiEndpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ query }),
+          body: JSON.stringify({ query, history: historyPayload }),
         });
 
         if (res.ok && res.body) {
@@ -256,19 +313,9 @@ export function RagDrawer({ open, onClose }: RagDrawerProps) {
               if (!line.trim()) continue;
               const event = JSON.parse(line) as {
                 type: 'meta' | 'token' | 'done';
-                sources?: RagSource[];
-                mode?: 'api' | 'local-rag';
                 content?: string;
               };
-              if (event.type === 'meta') {
-                setMessages((prev) =>
-                  prev.map((m) =>
-                    m.id === assistantId
-                      ? { ...m, sources: event.sources, mode: event.mode }
-                      : m
-                  )
-                );
-              } else if (event.type === 'token' && event.content) {
+              if (event.type === 'token' && event.content) {
                 setMessages((prev) =>
                   prev.map((m) =>
                     m.id === assistantId
@@ -281,20 +328,13 @@ export function RagDrawer({ open, onClose }: RagDrawerProps) {
           }
         }
       } catch {
-        // Expected on static GitHub Pages where /api/chat does not exist
+        // Fallback to local RAG
       }
 
       if (!handledByApi) {
         const index = await loadLocalIndex();
         const retrieved = retrieveTopChunks(index, query, 4);
-        const sources = extractSources(retrieved);
         const answer = synthesizeLocalAnswer(query, retrieved);
-
-        setMessages((prev) =>
-          prev.map((m) =>
-            m.id === assistantId ? { ...m, sources, mode: 'local-rag' } : m
-          )
-        );
 
         const tokens = answer.split(/(\s+)/);
         for (const token of tokens) {
@@ -318,7 +358,7 @@ export function RagDrawer({ open, onClose }: RagDrawerProps) {
       className="fixed inset-0 z-50 flex items-end justify-end bg-black/50 p-4 backdrop-blur-xs sm:p-6"
       role="dialog"
       aria-modal="true"
-      aria-label="Portfolio RAG Assistant"
+      aria-label="Harshit's AI Assistant"
       onClick={onClose}
     >
       <div
@@ -330,21 +370,34 @@ export function RagDrawer({ open, onClose }: RagDrawerProps) {
             <Sparkles className="h-4 w-4 text-accent" />
             <div>
               <h2 className="font-mono text-xs font-semibold text-text">
-                rag://portfolio-assistant
+                Harshit&apos;s AI Assistant
               </h2>
               <p className="font-mono text-[10px] text-muted">
-                Grounded over projects.json, roles.json &amp; resume
+                Ask about projects, skills &amp; experience
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close RAG assistant"
-            className="rounded p-1 text-muted hover:text-text"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-1">
+            {messages.length > 0 && (
+              <button
+                type="button"
+                onClick={clearHistory}
+                aria-label="Clear chat history"
+                title="Clear chat"
+                className="rounded p-1.5 text-muted hover:text-text"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close AI assistant"
+              className="rounded p-1 text-muted hover:text-text"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         <div className="flex-1 space-y-4 overflow-y-auto p-4">

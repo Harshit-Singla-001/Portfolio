@@ -46,6 +46,60 @@ function readJson(file) {
   return JSON.parse(fs.readFileSync(path.join(CONTENT_DIR, file), 'utf-8'));
 }
 
+function chunkMarkdownBySections(markdown, docTitle, maxChars = 1150, overlap = 140) {
+  const lines = markdown.replace(/\r\n/g, '\n').split('\n');
+  const sections = [];
+  let currentHeading = 'Overview';
+  let buffer = [];
+
+  for (const line of lines) {
+    const headingMatch = line.match(/^#{1,3}\s+(.+)$/);
+    if (headingMatch) {
+      const body = buffer.join('\n').trim();
+      if (body && body !== '---') {
+        sections.push({ heading: currentHeading, body });
+      }
+      currentHeading = headingMatch[1].trim();
+      buffer = [];
+    } else {
+      buffer.push(line);
+    }
+  }
+  const tail = buffer.join('\n').trim();
+  if (tail && tail !== '---') {
+    sections.push({ heading: currentHeading, body: tail });
+  }
+
+  const chunks = [];
+  for (const sec of sections) {
+    const cleanBody = sec.body.replace(/\n{3,}/g, '\n\n').trim();
+    const prefix = `[${docTitle} | Section: ${sec.heading}]\n`;
+    if (prefix.length + cleanBody.length <= maxChars) {
+      chunks.push(`${prefix}${cleanBody}`);
+      continue;
+    }
+
+    let start = 0;
+    const stepMax = Math.max(400, maxChars - prefix.length);
+    while (start < cleanBody.length) {
+      let end = Math.min(start + stepMax, cleanBody.length);
+      if (end < cleanBody.length) {
+        const lastBreak = Math.max(
+          cleanBody.lastIndexOf('\n', end),
+          cleanBody.lastIndexOf('. ', end)
+        );
+        if (lastBreak > start + stepMax * 0.45) {
+          end = lastBreak + 1;
+        }
+      }
+      chunks.push(`${prefix}${cleanBody.slice(start, end).trim()}`);
+      if (end >= cleanBody.length) break;
+      start = Math.max(0, end - overlap);
+    }
+  }
+  return chunks;
+}
+
 async function embedBatchWithGemini(texts, apiKey) {
   const models = [
     process.env.GEMINI_EMBEDDING_MODEL,
@@ -86,8 +140,17 @@ async function main() {
   const resume = readJson('resume.json');
 
   const rawChunks = [];
+  const reportsDir = path.join(CONTENT_DIR, 'reports');
+  const reportFiles = fs.existsSync(reportsDir) ? fs.readdirSync(reportsDir) : [];
+  const slugsWithReports = new Set(
+    reportFiles
+      .filter((f) => f.toLowerCase() !== 'readme.md' && /\.(mdx?|txt)$/.test(f))
+      .map((f) => f.replace(/\.(mdx?|txt)$/, ''))
+  );
 
+  // Only index projects.json as fallback when a dedicated .md report does NOT exist
   for (const p of projects) {
+    if (slugsWithReports.has(p.slug)) continue;
     const body = [
       `Project: ${p.title} (slug: ${p.slug}, domain: ${p.domain}).`,
       `Impact: ${p.impact}`,
@@ -169,11 +232,10 @@ async function main() {
     }
   }
 
-  // Optional project reports & resume docs in content/reports/
-  const reportsDir = path.join(CONTENT_DIR, 'reports');
+  // Primary source of truth: project reports & resume docs in content/reports/
   const projectSlugs = new Set(projects.map((p) => p.slug));
   if (fs.existsSync(reportsDir)) {
-    for (const file of fs.readdirSync(reportsDir)) {
+    for (const file of reportFiles) {
       if (file.toLowerCase() === 'readme.md') continue;
       if (!file.endsWith('.md') && !file.endsWith('.mdx') && !file.endsWith('.txt')) continue;
       const content = fs.readFileSync(path.join(reportsDir, file), 'utf-8');
@@ -183,7 +245,13 @@ async function main() {
         ? projects.find((p) => p.slug === baseSlug)
         : undefined;
 
-      chunkText(content).forEach((part, idx) => {
+      const docTitle = isResumeDoc
+        ? 'Harshit Singla Resume'
+        : matchedProject
+        ? matchedProject.title
+        : baseSlug;
+
+      chunkMarkdownBySections(content, docTitle).forEach((part, idx) => {
         rawChunks.push({
           id: `report-${baseSlug}-${idx}`,
           sourceType: isResumeDoc ? 'resume' : 'report',

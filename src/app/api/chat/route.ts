@@ -72,9 +72,15 @@ async function embedQueryWithGemini(
   return undefined;
 }
 
+interface HistoryTurn {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
 async function callExternalLlm(
   query: string,
-  context: string
+  context: string,
+  history: HistoryTurn[] = []
 ): Promise<string | null> {
   const today = new Date().toISOString().slice(0, 10);
   const systemPrompt =
@@ -88,19 +94,26 @@ async function callExternalLlm(
   const geminiModel = process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite';
   if (geminiKey) {
     try {
+      const contents = [
+        ...history.map((turn) => ({
+          role: turn.role === 'assistant' ? 'model' : 'user',
+          parts: [{ text: turn.content }],
+        })),
+        {
+          role: 'user',
+          parts: [{ text: `Context:\n${context}\n\nQuestion: ${query}` }],
+        },
+      ];
+
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiKey}`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            contents: [
-              {
-                role: 'user',
-                parts: [{ text: `${systemPrompt}\n\nContext:\n${context}\n\nQuestion: ${query}` }],
-              },
-            ],
-            generationConfig: { temperature: 0.2, maxOutputTokens: 450 },
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents,
+            generationConfig: { temperature: 0.2, maxOutputTokens: 500 },
           }),
         }
       );
@@ -126,9 +139,10 @@ async function callExternalLlm(
         body: JSON.stringify({
           model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
           temperature: 0.2,
-          max_tokens: 450,
+          max_tokens: 500,
           messages: [
             { role: 'system', content: systemPrompt },
+            ...history.map((turn) => ({ role: turn.role, content: turn.content })),
             { role: 'user', content: `Context:\n${context}\n\nQuestion: ${query}` },
           ],
         }),
@@ -174,9 +188,25 @@ export async function POST(req: NextRequest) {
   }
 
   let query = '';
+  let history: HistoryTurn[] = [];
   try {
     const body = await req.json();
     query = typeof body?.query === 'string' ? body.query.trim().slice(0, 500) : '';
+    if (Array.isArray(body?.history)) {
+      history = body.history
+        .filter(
+          (item: unknown): item is HistoryTurn =>
+            Boolean(item) &&
+            typeof item === 'object' &&
+            ((item as HistoryTurn).role === 'user' || (item as HistoryTurn).role === 'assistant') &&
+            typeof (item as HistoryTurn).content === 'string'
+        )
+        .slice(-8)
+        .map((item: HistoryTurn) => ({
+          role: item.role,
+          content: item.content.trim().slice(0, 800),
+        }));
+    }
   } catch {
     return new Response(JSON.stringify({ error: 'Invalid JSON body' }), {
       status: 400,
@@ -191,19 +221,23 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  const lastUserTurn = [...history].reverse().find((t) => t.role === 'user')?.content;
+  const retrievalQuery =
+    query.split(/\s+/).length <= 6 && lastUserTurn ? `${lastUserTurn} ${query}` : query;
+
   const baseIndex = loadRagIndex() as RagIndex & { embeddingModel?: string | null };
   const hasDenseEmbeddings = Boolean(baseIndex.chunks[0]?.embedding?.length);
   const queryEmbedding = hasDenseEmbeddings
-    ? await embedQueryWithGemini(query, baseIndex.embeddingModel)
+    ? await embedQueryWithGemini(retrievalQuery, baseIndex.embeddingModel)
     : undefined;
 
-  const githubChunks = await fetchGitHubReportChunks(query, projects, baseIndex.idf);
+  const githubChunks = await fetchGitHubReportChunks(retrievalQuery, projects, baseIndex.idf);
   const combinedIndex: RagIndex =
     githubChunks.length > 0
       ? { ...baseIndex, chunks: [...githubChunks, ...baseIndex.chunks] }
       : baseIndex;
 
-  const retrieved = retrieveTopChunks(combinedIndex, query, 6, queryEmbedding);
+  const retrieved = retrieveTopChunks(combinedIndex, retrievalQuery, 6, queryEmbedding);
   const sources = extractSources(retrieved);
 
   // Always include a compact profile baseline so general/personal/contact questions always have core context
@@ -223,7 +257,7 @@ export async function POST(req: NextRequest) {
     ),
   ].join('\n\n');
 
-  const llmAnswer = await callExternalLlm(query, context);
+  const llmAnswer = await callExternalLlm(query, context, history);
   const answer = llmAnswer ?? synthesizeLocalAnswer(query, retrieved);
   const mode = llmAnswer ? 'api' : 'local-rag';
 
