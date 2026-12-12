@@ -6,10 +6,36 @@ export interface RetrievedChunk {
   score: number;
 }
 
+const QUERY_SYNONYMS: Record<string, string[]> = {
+  age: ['birth', 'dob', 'born', 'date'],
+  old: ['birth', 'dob', 'age'],
+  dob: ['birth', 'date', 'age'],
+  college: ['institution', 'cgc', 'education', 'btech', 'degree'],
+  university: ['institution', 'cgc', 'education', 'btech'],
+  school: ['institution', 'matriculation', 'intermediate', 'cbse'],
+  marks: ['score', 'cgpa', 'percentage'],
+  gpa: ['cgpa', 'score'],
+  grade: ['cgpa', 'score', 'percentage'],
+  hobby: ['hobbies', 'interests'],
+  stack: ['skills', 'languages', 'frameworks', 'technologies'],
+  contact: ['email', 'linkedin', 'github', 'location'],
+};
+
+function expandQuery(query: string): string {
+  const tokens = tokenize(query);
+  const extras: string[] = [];
+  for (const t of tokens) {
+    if (QUERY_SYNONYMS[t]) {
+      extras.push(...QUERY_SYNONYMS[t]);
+    }
+  }
+  return extras.length > 0 ? `${query} ${extras.join(' ')}` : query;
+}
+
 /**
  * Modular Hybrid Retriever:
  * - Uses dense cosine similarity if queryEmbedding + chunk embeddings are present
- * - Combines with sparse TF-IDF cosine + exact tag/title boost
+ * - Combines with sparse TF-IDF cosine + exact tag/title boost + query synonym expansion
  * - Designed so a future reranker or external vector DB can drop in cleanly
  */
 export function retrieveTopChunks(
@@ -18,8 +44,9 @@ export function retrieveTopChunks(
   topK = 4,
   queryEmbedding?: number[]
 ): RetrievedChunk[] {
-  const queryVec = buildSparseQueryVector(query, index.idf);
-  const queryTokens = new Set(tokenize(query));
+  const expandedQuery = expandQuery(query);
+  const queryVec = buildSparseQueryVector(expandedQuery, index.idf);
+  const queryTokens = new Set(tokenize(expandedQuery));
 
   const scored = index.chunks.map((chunk) => {
     const sparseScore = cosineSparse(queryVec, chunk.sparseVector);

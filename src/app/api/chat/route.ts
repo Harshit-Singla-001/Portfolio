@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { NextRequest } from 'next/server';
-import { projects } from '@/lib/data';
+import { projects, resume } from '@/lib/data';
 import { fetchGitHubReportChunks } from '@/lib/rag/github-loader';
 import { extractSources, retrieveTopChunks, synthesizeLocalAnswer } from '@/lib/rag/retriever';
 import type { RagIndex } from '@/lib/rag/types';
@@ -28,14 +28,61 @@ function loadRagIndex(): RagIndex {
   return JSON.parse(fs.readFileSync(indexPath, 'utf-8')) as RagIndex;
 }
 
+async function embedQueryWithGemini(
+  query: string,
+  preferredModel?: string | null
+): Promise<number[] | undefined> {
+  const geminiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!geminiKey) return undefined;
+
+  const models = Array.from(
+    new Set(
+      [
+        preferredModel,
+        process.env.GEMINI_EMBEDDING_MODEL,
+        'text-embedding-004',
+        'gemini-embedding-001',
+      ].filter((m): m is string => Boolean(m))
+    )
+  );
+
+  for (const model of models) {
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:embedContent?key=${geminiKey}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model: `models/${model}`,
+            content: { parts: [{ text: query }] },
+          }),
+          signal: AbortSignal.timeout(4000),
+        }
+      );
+      if (!res.ok) continue;
+      const data = await res.json();
+      if (Array.isArray(data?.embedding?.values)) {
+        return data.embedding.values as number[];
+      }
+    } catch {
+      // Fall back to sparse retrieval
+    }
+  }
+  return undefined;
+}
+
 async function callExternalLlm(
   query: string,
   context: string
 ): Promise<string | null> {
+  const today = new Date().toISOString().slice(0, 10);
   const systemPrompt =
-    "You are Harshit Singla's portfolio assistant. Answer ONLY from the provided context. " +
-    'Be concise, technical, and cite project slugs in brackets like [task-manager]. ' +
-    'If the context does not contain the answer, say so clearly.';
+    "You are Harshit Singla's portfolio assistant. Answer ONLY using facts present in the provided context, " +
+    'but you SHOULD reason, combine facts across chunks, and perform simple derivations (such as computing age from Date of Birth, summarizing skills across projects, or comparing projects). ' +
+    `Today's date is ${today}. ` +
+    'Be concise, helpful, and cite project slugs in brackets like [task-manager] when referencing a project. ' +
+    'Only say the context does not contain the answer if the topic is genuinely unrelated or absent.';
 
   const geminiKey = process.env.GEMINI_API_KEY;
   const geminiModel = process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite';
@@ -144,21 +191,34 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  const baseIndex = loadRagIndex();
+  const baseIndex = loadRagIndex() as RagIndex & { embeddingModel?: string | null };
+  const hasDenseEmbeddings = Boolean(baseIndex.chunks[0]?.embedding?.length);
+  const queryEmbedding = hasDenseEmbeddings
+    ? await embedQueryWithGemini(query, baseIndex.embeddingModel)
+    : undefined;
+
   const githubChunks = await fetchGitHubReportChunks(query, projects, baseIndex.idf);
   const combinedIndex: RagIndex =
     githubChunks.length > 0
       ? { ...baseIndex, chunks: [...githubChunks, ...baseIndex.chunks] }
       : baseIndex;
 
-  const retrieved = retrieveTopChunks(combinedIndex, query, 5);
+  const retrieved = retrieveTopChunks(combinedIndex, query, 6, queryEmbedding);
   const sources = extractSources(retrieved);
-  const context = retrieved
-    .map(
+
+  // Always include a compact profile baseline so general/personal questions always have core context
+  const profileBaseline =
+    `Profile Baseline: ${resume.name}, ${resume.tagline} Location: ${resume.location}. ` +
+    `Education: ${resume.education.map((e) => `${e.degree} at ${e.institution} (${e.period}, ${e.score})`).join('; ')}. ` +
+    `Skills: ${[...resume.skills.languages, ...resume.skills.frameworksAndDb].join(', ')}.`;
+
+  const context = [
+    profileBaseline,
+    ...retrieved.map(
       ({ chunk }, i) =>
         `[${i + 1}] (${chunk.sourceType}${chunk.slug ? `:${chunk.slug}` : ''}) ${chunk.title}\n${chunk.text}`
-    )
-    .join('\n\n');
+    ),
+  ].join('\n\n');
 
   const llmAnswer = await callExternalLlm(query, context);
   const answer = llmAnswer ?? synthesizeLocalAnswer(query, retrieved);

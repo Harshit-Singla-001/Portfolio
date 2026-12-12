@@ -46,7 +46,41 @@ function readJson(file) {
   return JSON.parse(fs.readFileSync(path.join(CONTENT_DIR, file), 'utf-8'));
 }
 
-function main() {
+async function embedBatchWithGemini(texts, apiKey) {
+  const models = [
+    process.env.GEMINI_EMBEDDING_MODEL,
+    'text-embedding-004',
+    'gemini-embedding-001',
+  ].filter(Boolean);
+
+  for (const model of models) {
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:batchEmbedContents?key=${apiKey}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            requests: texts.map((text) => ({
+              model: `models/${model}`,
+              content: { parts: [{ text }] },
+            })),
+          }),
+        }
+      );
+      if (!res.ok) continue;
+      const data = await res.json();
+      if (Array.isArray(data?.embeddings) && data.embeddings.length === texts.length) {
+        return { model, vectors: data.embeddings.map((e) => e.values) };
+      }
+    } catch {
+      // Try next embedding model
+    }
+  }
+  return null;
+}
+
+async function main() {
   const projects = readJson('projects.json');
   const roles = readJson('roles.json');
   const resume = readJson('resume.json');
@@ -143,6 +177,7 @@ function main() {
       if (!file.endsWith('.md') && !file.endsWith('.mdx') && !file.endsWith('.txt')) continue;
       const content = fs.readFileSync(path.join(reportsDir, file), 'utf-8');
       const baseSlug = file.replace(/\.(mdx?|txt)$/, '');
+      const isResumeDoc = baseSlug.toLowerCase() === 'resume';
       const matchedProject = projectSlugs.has(baseSlug)
         ? projects.find((p) => p.slug === baseSlug)
         : undefined;
@@ -150,11 +185,19 @@ function main() {
       chunkText(content).forEach((part, idx) => {
         rawChunks.push({
           id: `report-${baseSlug}-${idx}`,
-          sourceType: 'report',
+          sourceType: isResumeDoc ? 'resume' : 'report',
           slug: matchedProject?.slug,
-          title: matchedProject ? `${matchedProject.title} Report` : `Report: ${baseSlug}`,
+          title: isResumeDoc
+            ? 'Harshit Singla Resume'
+            : matchedProject
+            ? `${matchedProject.title} Report`
+            : `Report: ${baseSlug}`,
           text: part,
-          tags: matchedProject ? [...matchedProject.tags, 'report', baseSlug] : ['report', baseSlug],
+          tags: isResumeDoc
+            ? ['resume', 'cv', 'age', 'dob', 'birth', 'education', 'cgpa', 'skills', 'certifications', 'hobbies', 'languages']
+            : matchedProject
+            ? [...matchedProject.tags, 'report', baseSlug]
+            : ['report', baseSlug],
         });
       });
     }
@@ -199,13 +242,32 @@ function main() {
     };
   });
 
+  // Optional dense semantic embeddings at build time when GEMINI_API_KEY is set (e.g. on Vercel)
+  const geminiKey = process.env.GEMINI_API_KEY?.trim();
+  let embeddingModel = null;
+  if (geminiKey && indexedChunks.length > 0) {
+    const BATCH_SIZE = 50;
+    for (let i = 0; i < indexedChunks.length; i += BATCH_SIZE) {
+      const batch = indexedChunks.slice(i, i + BATCH_SIZE);
+      const texts = batch.map((c) => `${c.title}\n${c.text}`);
+      const result = await embedBatchWithGemini(texts, geminiKey);
+      if (!result) break;
+      embeddingModel = result.model;
+      result.vectors.forEach((vec, idx) => {
+        // Round to 5 decimals to keep rag-index.json compact
+        batch[idx].embedding = vec.map((v) => Number(v.toFixed(5)));
+      });
+    }
+  }
+
   fs.mkdirSync(path.dirname(OUTPUT_PATH), { recursive: true });
   fs.writeFileSync(
     OUTPUT_PATH,
     JSON.stringify(
       {
-        version: 1,
+        version: 2,
         generatedAt: new Date().toISOString(),
+        embeddingModel,
         chunkCount: indexedChunks.length,
         idf,
         chunks: indexedChunks,
@@ -214,7 +276,11 @@ function main() {
       2
     )
   );
-  console.log(`[rag-index] Indexed ${indexedChunks.length} chunks -> public/rag-index.json`);
+  console.log(
+    `[rag-index] Indexed ${indexedChunks.length} chunks (${
+      embeddingModel ? `dense:${embeddingModel} + sparse` : 'sparse-only'
+    }) -> public/rag-index.json`
+  );
 }
 
 main();

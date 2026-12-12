@@ -3,7 +3,6 @@
 ## Contact & Profile Information
 - **Full Name:** Harshit Singla
 - **Location:** Mandi Gobindgarh (M.G.G.), Fatehgarh Sahib, Punjab, India (147301)
-- **Phone:** +91 9780567543
 - **Email:** singlaharshit480@gmail.com
 - **LinkedIn:** [https://www.linkedin.com/in/harshit-singla001](https://www.linkedin.com/in/harshit-singla001)
 - **GitHub:** [https://github.com/Harshit-Singla-001](https://github.com/Harshit-Singla-001)
