@@ -16,7 +16,7 @@ export function ResumeSection() {
       <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <p className="font-mono text-xs uppercase tracking-wider text-accent">
-            02 // Tailored Resumes
+            08 // Tailored Resumes
           </p>
           <h2 className="mt-1 text-2xl font-bold tracking-tight text-text">
             Resume by Role
@@ -66,7 +66,11 @@ export function ResumeSection() {
             </Link>
 
             <a
-              href={`/api/resume/${activeRole.id}`}
+              href={
+                process.env.NEXT_PUBLIC_STATIC_EXPORT === 'true'
+                  ? `${process.env.NEXT_PUBLIC_BASE_PATH || ''}/resumes/${activeRole.pdfFilename}`
+                  : `/api/resume/${activeRole.id}`
+              }
               download={activeRole.pdfFilename}
               className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-xs font-semibold text-slate-950 transition-opacity duration-fast hover:opacity-90"
             >

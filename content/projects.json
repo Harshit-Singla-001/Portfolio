@@ -55,7 +55,7 @@
     "next": "Compare GMM and DBSCAN for non-spherical clusters and deploy an interactive cohort explorer dashboard.",
     "tags": ["Python", "Scikit-learn", "K-Means", "RFM Analysis", "Pandas", "PCA"],
     "links": {
-      "github": "https://github.com/Harshit-Singla-001",
+      "github": "https://github.com/Harshit-Singla-001/customer-segmentation-system-ml-miniproject",
       "demo": "",
       "live": ""
     },
@@ -76,7 +76,7 @@
     "next": "Add automated audit logs for every FIR status transition and geospatial incident heatmaps for admin triage.",
     "tags": ["React.js", "Node.js", "MongoDB", "Express", "RBAC", "REST API"],
     "links": {
-      "github": "https://github.com/Harshit-Singla-001",
+      "github": "https://github.com/Harshit-Singla-001/Online-Crime-Reporting-System",
       "demo": "",
       "live": ""
     },
@@ -97,7 +97,7 @@
     "next": "Expose a lightweight REST API and reservation waitlist queue with automated email reminders.",
     "tags": ["MySQL", "SQL", "DBMS", "3NF", "ACID Transactions", "Indexing"],
     "links": {
-      "github": "https://github.com/Harshit-Singla-001",
+      "github": "https://github.com/Harshit-Singla-001/library-management-system-dbms-miniproject",
       "demo": "",
       "live": ""
     },

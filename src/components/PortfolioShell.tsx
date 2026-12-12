@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Github, Linkedin, Mail } from 'lucide-react';
+import { Github, Linkedin, Mail, Sparkles } from 'lucide-react';
 import { projects, resume } from '@/lib/data';
 import type { DomainId } from '@/types/portfolio';
 import { CaseStudyCard } from './CaseStudyCard';
@@ -10,6 +10,14 @@ import { Header } from './Header';
 import { Hero } from './Hero';
 import { NetworkBento } from './NetworkBento';
 import { ParticleBackground } from './ParticleBackground';
+import {
+  AboutSection,
+  ContactSection,
+  EducationAndCertsSection,
+  GitHubSection,
+  PracticalExperienceSection,
+  SkillsSection,
+} from './PortfolioSections';
 import { RagDrawer } from './RagDrawer';
 import { ResumeSection } from './ResumeSection';
 
@@ -61,81 +69,94 @@ export function PortfolioShell() {
     <div className="relative min-h-screen bg-bg text-text">
       <ParticleBackground />
       <div className="relative z-10">
-        <Header onOpenPalette={() => setPaletteOpen(true)} />
+        <Header />
 
-      <main>
-        <Hero />
+        <main>
+          <Hero onOpenRag={() => setRagOpen(true)} />
 
-        <NetworkBento
-          activeDomain={activeDomain}
-          hoveredDomain={hoveredDomain}
-          selectedSlug={selectedSlug}
-          onSelectDomain={setActiveDomain}
-          onHoverDomain={setHoveredDomain}
+          <AboutSection />
+
+          <SkillsSection />
+
+          <NetworkBento
+            activeDomain={activeDomain}
+            hoveredDomain={hoveredDomain}
+            selectedSlug={selectedSlug}
+            onSelectDomain={setActiveDomain}
+            onHoverDomain={setHoveredDomain}
+            onSelectProject={handleSelectProject}
+          />
+
+          <CaseStudyCard project={selectedProject} />
+
+          <EducationAndCertsSection />
+
+          <PracticalExperienceSection />
+
+          <GitHubSection />
+
+          <ResumeSection />
+
+          <ContactSection />
+        </main>
+
+        <footer id="footer" className="border-t border-border bg-surface/40">
+          <div className="mx-auto flex max-w-6xl flex-col justify-between gap-4 px-4 py-8 text-xs text-muted sm:flex-row sm:items-center sm:px-6">
+            <div className="space-y-1">
+              <p className="font-mono text-text">{resume.name}</p>
+              <p>
+                {resume.location} · Last updated {resume.lastUpdated}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-4">
+              <a
+                href={`mailto:${resume.email}`}
+                className="inline-flex items-center gap-1.5 hover:text-text"
+              >
+                <Mail className="h-3.5 w-3.5" />
+                {resume.email}
+              </a>
+              <a
+                href={resume.github}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 hover:text-text"
+              >
+                <Github className="h-3.5 w-3.5" />
+                GitHub
+              </a>
+              <a
+                href={resume.linkedin}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 hover:text-text"
+              >
+                <Linkedin className="h-3.5 w-3.5" />
+                LinkedIn
+              </a>
+            </div>
+          </div>
+        </footer>
+
+        {/* Highlighted floating RAG Assistant button */}
+        <button
+          type="button"
+          onClick={() => setRagOpen(true)}
+          aria-label="Ask AI Portfolio Assistant"
+          className="no-print fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full border border-accent/70 bg-surface/95 px-4 py-2.5 font-mono text-xs font-semibold text-accent shadow-lg backdrop-blur-md transition-transform duration-fast hover:scale-105 hover:bg-accent hover:text-slate-950"
+        >
+          <Sparkles className="h-4 w-4" />
+          Ask AI Portfolio
+        </button>
+
+        <CommandPalette
+          open={paletteOpen}
+          onClose={() => setPaletteOpen(false)}
           onSelectProject={handleSelectProject}
         />
 
-        <CaseStudyCard project={selectedProject} />
-
-        <ResumeSection />
-      </main>
-
-      <footer id="footer" className="border-t border-border bg-surface/40">
-        <div className="mx-auto flex max-w-6xl flex-col justify-between gap-4 px-4 py-8 text-xs text-muted sm:flex-row sm:items-center sm:px-6">
-          <div className="space-y-1">
-            <p className="font-mono text-text">{resume.name}</p>
-            <p>
-              {resume.location} · Last updated {resume.lastUpdated}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-4">
-            <a
-              href={`mailto:${resume.email}`}
-              className="inline-flex items-center gap-1.5 hover:text-text"
-            >
-              <Mail className="h-3.5 w-3.5" />
-              {resume.email}
-            </a>
-            <a
-              href={resume.github}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 hover:text-text"
-            >
-              <Github className="h-3.5 w-3.5" />
-              GitHub
-            </a>
-            <a
-              href={resume.linkedin}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 hover:text-text"
-            >
-              <Linkedin className="h-3.5 w-3.5" />
-              LinkedIn
-            </a>
-
-            {/* Discreet low-discoverability RAG trigger in the footer */}
-            <button
-              type="button"
-              onClick={() => setRagOpen(true)}
-              className="ml-auto rounded border border-border/60 px-2 py-1 font-mono text-[10px] text-muted/70 transition-colors duration-fast hover:border-accent/50 hover:text-accent sm:ml-2"
-              title="Open portfolio RAG assistant"
-            >
-              [rag: ask]
-            </button>
-          </div>
-        </div>
-      </footer>
-
-      <CommandPalette
-        open={paletteOpen}
-        onClose={() => setPaletteOpen(false)}
-        onSelectProject={handleSelectProject}
-      />
-
-      <RagDrawer open={ragOpen} onClose={() => setRagOpen(false)} />
+        <RagDrawer open={ragOpen} onClose={() => setRagOpen(false)} />
       </div>
     </div>
   );

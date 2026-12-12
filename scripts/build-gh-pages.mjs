@@ -22,7 +22,7 @@ function main() {
     }
     execSync('npx next build', {
       stdio: 'inherit',
-      env: { ...process.env, STATIC_EXPORT: 'true' },
+      env: { ...process.env, STATIC_EXPORT: 'true', NEXT_PUBLIC_STATIC_EXPORT: 'true' },
     });
   } finally {
     for (const { routeFile, backupFile } of backups) {

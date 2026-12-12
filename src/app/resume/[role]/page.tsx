@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, Download } from 'lucide-react';
+import { Header } from '@/components/Header';
 import { PrintButton } from '@/components/PrintButton';
 import { getProjectsForRole, getRoleById, resume, roles } from '@/lib/data';
 
@@ -25,6 +26,7 @@ export default function RoleResumePage({ params }: { params: { role: string } })
 
   return (
     <div className="min-h-screen bg-bg text-text print:bg-white print:text-slate-900">
+      <Header />
       {/* Action Bar (hidden when printing) */}
       <div className="no-print border-b border-border bg-surface/80">
         <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
@@ -51,7 +53,11 @@ export default function RoleResumePage({ params }: { params: { role: string } })
               </Link>
             ))}
             <a
-              href={`/api/resume/${role.id}`}
+              href={
+                process.env.NEXT_PUBLIC_STATIC_EXPORT === 'true'
+                  ? `${process.env.NEXT_PUBLIC_BASE_PATH || ''}/resumes/${role.pdfFilename}`
+                  : `/api/resume/${role.id}`
+              }
               download={role.pdfFilename}
               className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-bg px-3 py-1.5 text-xs font-medium text-text hover:border-accent/50"
             >

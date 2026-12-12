@@ -62,10 +62,10 @@ export function NetworkBento({
       <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <p className="font-mono text-xs uppercase tracking-wider text-accent">
-            01 // Architecture &amp; Work
+            03 // Featured Projects
           </p>
           <h2 className="mt-1 text-2xl font-bold tracking-tight text-text">
-            Project Network &amp; Bento
+            Featured Projects &amp; Architecture
           </h2>
         </div>
 

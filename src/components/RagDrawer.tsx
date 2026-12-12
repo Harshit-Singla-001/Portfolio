@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Send, Sparkles, X } from 'lucide-react';
 import { extractSources, retrieveTopChunks, synthesizeLocalAnswer } from '@/lib/rag/retriever';
@@ -19,6 +19,171 @@ const SUGGESTED_PROMPTS = [
   'How does the Customer Segmentation ML pipeline work?',
   'Summarize Harshit’s AI, DBMS, and full-stack experience.',
 ];
+
+const KNOWN_SLUGS = new Set([
+  'task-manager',
+  'ai-miniproject',
+  'customer-segmentation',
+  'online-crime-reporting',
+  'library-management-dbms',
+  'python-image-manager',
+]);
+
+function renderInlineMarkdown(text: string, onNavigate?: () => void): React.ReactNode[] {
+  const tokenRegex =
+    /(\[[^\]]+\]\(https?:\/\/[^)]+\)|https?:\/\/[^\s)]+|\*\*[^*]+\*\*|`[^`]+`|\[[a-z0-9-]+\])/g;
+  const parts = text.split(tokenRegex);
+
+  return parts.map((part, i) => {
+    if (!part) return null;
+
+    // Markdown link: [label](https://...)
+    const mdLink = part.match(/^\[([^\]]+)\]\((https?:\/\/[^)]+)\)$/);
+    if (mdLink) {
+      return (
+        <a
+          key={i}
+          href={mdLink[2]}
+          target="_blank"
+          rel="noreferrer"
+          className="font-medium text-secondary underline decoration-secondary/50 underline-offset-2 hover:text-accent"
+        >
+          {mdLink[1]}
+        </a>
+      );
+    }
+
+    // Bare URL: https://...
+    if (/^https?:\/\/[^\s)]+$/.test(part)) {
+      const cleanUrl = part.replace(/[.,;!?]+$/, '');
+      const trailing = part.slice(cleanUrl.length);
+      return (
+        <React.Fragment key={i}>
+          <a
+            href={cleanUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="break-all font-medium text-secondary underline decoration-secondary/50 underline-offset-2 hover:text-accent"
+          >
+            {cleanUrl}
+          </a>
+          {trailing}
+        </React.Fragment>
+      );
+    }
+
+    // Project slug citation: [task-manager]
+    const slugMatch = part.match(/^\[([a-z0-9-]+)\]$/);
+    if (slugMatch && KNOWN_SLUGS.has(slugMatch[1])) {
+      return (
+        <Link
+          key={i}
+          href={`/projects/${slugMatch[1]}`}
+          onClick={onNavigate}
+          className="mx-0.5 inline-block rounded border border-accent/40 bg-accent/10 px-1.5 py-0.5 font-mono text-[10px] text-accent hover:bg-accent/20"
+        >
+          /{slugMatch[1]}
+        </Link>
+      );
+    }
+
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={i} className="font-semibold text-text">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+
+    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+      return (
+        <code
+          key={i}
+          className="rounded bg-surface-elevated px-1 py-0.5 font-mono text-[11px] text-accent"
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+
+    return <React.Fragment key={i}>{part}</React.Fragment>;
+  });
+}
+
+function FormattedMessage({
+  content,
+  onNavigate,
+}: {
+  content: string;
+  onNavigate?: () => void;
+}) {
+  const lines = content.split('\n');
+  const elements: React.ReactNode[] = [];
+  let listItems: { ordered: boolean; text: string }[] = [];
+
+  const flushList = (keyPrefix: number) => {
+    if (listItems.length === 0) return;
+    const isOrdered = listItems[0].ordered;
+    const Tag = isOrdered ? 'ol' : 'ul';
+    elements.push(
+      <Tag
+        key={`list-${keyPrefix}`}
+        className={`my-1.5 space-y-1 pl-4 ${isOrdered ? 'list-decimal' : 'list-disc'}`}
+      >
+        {listItems.map((item, idx) => (
+          <li key={idx} className="leading-relaxed">
+            {renderInlineMarkdown(item.text, onNavigate)}
+          </li>
+        ))}
+      </Tag>
+    );
+    listItems = [];
+  };
+
+  lines.forEach((rawLine, idx) => {
+    const line = rawLine.trim();
+    if (!line) {
+      flushList(idx);
+      return;
+    }
+
+    const bulletMatch = line.match(/^[-*•]\s+(.+)$/);
+    const orderedMatch = line.match(/^\d+\.\s+(.+)$/);
+
+    if (bulletMatch) {
+      if (listItems.length > 0 && listItems[0].ordered) flushList(idx);
+      listItems.push({ ordered: false, text: bulletMatch[1] });
+      return;
+    }
+
+    if (orderedMatch) {
+      if (listItems.length > 0 && !listItems[0].ordered) flushList(idx);
+      listItems.push({ ordered: true, text: orderedMatch[1] });
+      return;
+    }
+
+    flushList(idx);
+
+    const headingMatch = line.match(/^#{1,4}\s+(.+)$/);
+    if (headingMatch) {
+      elements.push(
+        <p key={`h-${idx}`} className="mt-2 font-mono text-xs font-semibold text-accent">
+          {renderInlineMarkdown(headingMatch[1], onNavigate)}
+        </p>
+      );
+      return;
+    }
+
+    elements.push(
+      <p key={`p-${idx}`} className="leading-relaxed">
+        {renderInlineMarkdown(line, onNavigate)}
+      </p>
+    );
+  });
+
+  flushList(lines.length);
+  return <div className="space-y-1.5">{elements}</div>;
+}
 
 interface RagDrawerProps {
   open: boolean;
@@ -203,55 +368,49 @@ export function RagDrawer({ open, onClose }: RagDrawerProps) {
             </div>
           )}
 
-          {messages.map((msg) => (
-            <div
-              key={msg.id}
-              className={`rounded-lg border p-3 text-sm ${
-                msg.role === 'user'
-                  ? 'ml-8 border-secondary/40 bg-secondary/10 text-text'
-                  : 'mr-4 border-border bg-bg text-text'
-              }`}
-            >
-              <p className="whitespace-pre-wrap leading-relaxed">
-                {msg.content || (loading ? 'retrieving…' : '')}
-              </p>
+          {messages.map((msg) => {
+            const projectSources = (msg.sources ?? [])
+              .filter((src): src is RagSource & { slug: string } => Boolean(src.slug))
+              .slice(0, 2);
 
-              {msg.sources && msg.sources.length > 0 && (
-                <div className="mt-3 flex flex-wrap gap-1.5 border-t border-border pt-2">
-                  {msg.sources.map((src) =>
-                    src.slug ? (
+            return (
+              <div
+                key={msg.id}
+                className={`rounded-lg border p-3 text-sm ${
+                  msg.role === 'user'
+                    ? 'ml-8 border-secondary/40 bg-secondary/10 text-text'
+                    : 'mr-4 border-border bg-bg text-text'
+                }`}
+              >
+                {msg.content ? (
+                  msg.role === 'assistant' ? (
+                    <FormattedMessage content={msg.content} onNavigate={onClose} />
+                  ) : (
+                    <p className="whitespace-pre-wrap leading-relaxed">{msg.content}</p>
+                  )
+                ) : (
+                  <p className="font-mono text-xs text-muted">
+                    {loading ? 'retrieving…' : ''}
+                  </p>
+                )}
+
+                {msg.role === 'assistant' && projectSources.length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-1.5 border-t border-border pt-2">
+                    {projectSources.map((src) => (
                       <Link
-                        key={`${msg.id}-${src.slug}-${src.sourceType}`}
+                        key={`${msg.id}-${src.slug}`}
                         href={`/projects/${src.slug}`}
                         onClick={onClose}
                         className="rounded border border-accent/40 bg-accent/10 px-2 py-0.5 font-mono text-[10px] text-accent hover:bg-accent/20"
                       >
                         /{src.slug}
-                        {src.sourceType === 'report' ? ' (report)' : ''}
                       </Link>
-                    ) : src.url ? (
-                      <a
-                        key={`${msg.id}-${src.url}`}
-                        href={src.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="rounded border border-secondary/40 bg-secondary/10 px-2 py-0.5 font-mono text-[10px] text-secondary hover:bg-secondary/20"
-                      >
-                        {src.title}
-                      </a>
-                    ) : (
-                      <span
-                        key={`${msg.id}-${src.title}`}
-                        className="rounded border border-border bg-surface px-2 py-0.5 font-mono text-[10px] text-muted"
-                      >
-                        {src.title}
-                      </span>
-                    )
-                  )}
-                </div>
-              )}
-            </div>
-          ))}
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
           <div ref={bottomRef} />
         </div>
 

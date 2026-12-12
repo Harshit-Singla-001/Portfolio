@@ -1,15 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { Moon, Search, Sun } from 'lucide-react';
+import { Moon, Sun } from 'lucide-react';
 import { useTheme } from './ThemeProvider';
 import { resume } from '@/lib/data';
 
-interface HeaderProps {
-  onOpenPalette?: () => void;
-}
-
-export function Header({ onOpenPalette }: HeaderProps) {
+export function Header() {
   const { theme, toggleTheme } = useTheme();
 
   return (
@@ -22,37 +18,31 @@ export function Header({ onOpenPalette }: HeaderProps) {
           ~/{resume.handle}
         </Link>
 
-        <nav aria-label="Primary" className="hidden items-center gap-6 text-sm text-muted sm:flex">
+        <nav aria-label="Primary" className="hidden items-center gap-5 text-sm text-muted md:flex">
+          <Link href="/#about" className="transition-colors duration-fast hover:text-text">
+            About
+          </Link>
+          <Link href="/#skills" className="transition-colors duration-fast hover:text-text">
+            Skills
+          </Link>
           <Link href="/#network" className="transition-colors duration-fast hover:text-text">
             Projects
           </Link>
-          <Link href="/#case-study" className="transition-colors duration-fast hover:text-text">
-            Case Studies
+          <Link href="/#education" className="transition-colors duration-fast hover:text-text">
+            Education
+          </Link>
+          <Link href="/#certificates" className="transition-colors duration-fast hover:text-text">
+            Certificates
           </Link>
           <Link href="/#resume" className="transition-colors duration-fast hover:text-text">
             Resume
           </Link>
-          <Link href="/#footer" className="transition-colors duration-fast hover:text-text">
+          <Link href="/#contact" className="transition-colors duration-fast hover:text-text">
             Contact
           </Link>
         </nav>
 
         <div className="flex items-center gap-2">
-          {onOpenPalette && (
-            <button
-              type="button"
-              onClick={onOpenPalette}
-              aria-label="Open command palette"
-              className="flex items-center gap-2 rounded-lg border border-border bg-surface px-2.5 py-1.5 font-mono text-xs text-muted transition-colors duration-fast hover:border-accent/50 hover:text-text"
-            >
-              <Search className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Search</span>
-              <kbd className="rounded bg-surface-elevated px-1.5 py-0.5 text-[10px] text-muted">
-                Ctrl+K
-              </kbd>
-            </button>
-          )}
-
           <button
             type="button"
             onClick={toggleTheme}

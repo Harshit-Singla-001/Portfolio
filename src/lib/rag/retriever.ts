@@ -100,27 +100,41 @@ export function extractSources(retrieved: RetrievedChunk[]): RagSource[] {
  * Answers strictly from retrieved chunks and cites project slugs.
  */
 export function synthesizeLocalAnswer(query: string, retrieved: RetrievedChunk[]): string {
+  const cleanQ = query.trim().toLowerCase();
+  if (/^(hi|hello|hey|hii|yo|hola)[!?.]*$/.test(cleanQ)) {
+    return (
+      "Hi! I'm Harshit Singla's portfolio assistant. Ask me about his projects " +
+      '([task-manager], [ai-miniproject], [customer-segmentation], [online-crime-reporting]), ' +
+      'his tech stack, or his B.Tech AI & Data Science background.'
+    );
+  }
+
   if (retrieved.length === 0) {
     return (
       "I couldn't find a direct match in Harshit Singla's portfolio index for that query. " +
-      'Try asking about his Windows Task Manager, AI Interview Preparation System, Customer Segmentation, OCRS, DBMS Library System, or his B.Tech AI & Data Science background.'
+      'Try asking about [task-manager], [ai-miniproject], [customer-segmentation], [online-crime-reporting], or his skills.'
     );
   }
 
   const lines: string[] = [];
   const top = retrieved[0];
 
-  lines.push(`Based on Harshit's portfolio (${top.chunk.title}):`);
+  lines.push(`**${top.chunk.title}**`);
 
   const seenBullets = new Set<string>();
   for (const { chunk } of retrieved.slice(0, 3)) {
-    const sentences = chunk.text
-      .split(/(?<=[.!?])\s+/)
+    const cleanedText = chunk.text
+      .replace(/#{1,6}\s*/g, '')
+      .replace(/\s*---\s*/g, ' ')
+      .trim();
+
+    const sentences = cleanedText
+      .split(/(?<=[.!?])\s+(?=[A-Z0-9*])/)
       .map((s) => s.trim())
-      .filter((s) => s.length > 20);
+      .filter((s) => s.length > 25 && s.length < 320);
 
     const qTokens = new Set(tokenize(query));
-    let bestSentence = sentences[0] ?? chunk.text.slice(0, 220);
+    let bestSentence = sentences[0] ?? cleanedText.slice(0, 220);
     let bestHits = -1;
 
     for (const s of sentences) {
@@ -135,9 +149,9 @@ export function synthesizeLocalAnswer(query: string, retrieved: RetrievedChunk[]
     if (!seenBullets.has(bestSentence)) {
       seenBullets.add(bestSentence);
       const cite = chunk.slug ? ` [${chunk.slug}]` : '';
-      lines.push(`• ${bestSentence}${cite}`);
+      lines.push(`- ${bestSentence}${cite}`);
     }
   }
 
-  return lines.join('\n\n');
+  return lines.join('\n');
 }
