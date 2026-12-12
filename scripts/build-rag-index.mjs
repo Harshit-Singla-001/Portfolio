@@ -126,6 +126,7 @@ async function main() {
 
   const resumeText = [
     `${resume.name} — ${resume.tagline} Location: ${resume.location}.`,
+    `Contact: Email ${resume.email}, GitHub ${resume.github}, LinkedIn ${resume.linkedin}.`,
     `Summary: ${resume.summary}`,
     `Education: ${resume.education.map((e) => `${e.degree} at ${e.institution} (${e.period}, ${e.score})`).join('; ')}.`,
     `Skills: Languages (${resume.skills.languages.join(', ')}), Frameworks & DB (${resume.skills.frameworksAndDb.join(', ')}), Systems (${resume.skills.systemsAndTools.join(', ')}).`,

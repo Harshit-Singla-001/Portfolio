@@ -81,3 +81,14 @@ Dedicated and goal-driven Artificial Intelligence & Data Science student with ha
 - **Date of Birth:** 9 December 2006
 - **Father's Name:** Mr. Bhupinder Kumar
 - **Mother's Name:** Mrs. Sunita Singla
+
+---
+
+## Practical Experience & Featured Projects
+Through academic and personal projects, Harshit has built:
+- **Windows Task Manager** (`task-manager`): Native C++ & PySide6 process monitor using Win32 APIs and RAII handle management.
+- **AI Interview Preparation System** (`ai-miniproject`): AI-powered interview prep generating role-specific questions and rubric-based evaluations using Gemini.
+- **Customer Segmentation System** (`customer-segmentation`): Machine learning pipeline using RFM feature engineering and K-Means clustering.
+- **Online Crime Reporting System** (`online-crime-reporting`): Full-stack MERN portal with RBAC, FIR filing, image uploads, and status tracking.
+- **Library Management System** (`library-management-dbms`): Normalized 3NF MySQL relational database with ACID transactions and automated fine calculation.
+- **Python Image Manager** (`python-image-manager`): Python utility for EXIF metadata sorting, duplicate detection, and batch resizing.

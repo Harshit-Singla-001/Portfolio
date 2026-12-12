@@ -17,15 +17,53 @@ export function CaseStudyCard({ project, standalone = false }: CaseStudyCardProp
       className={standalone ? 'mx-auto max-w-4xl px-4 py-12 sm:px-6' : 'mx-auto max-w-6xl px-4 pb-14 sm:px-6'}
     >
       <div className="card-base p-6 sm:p-8">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
-          <div>
-            <p className="font-mono text-xs text-secondary">
-              {DOMAIN_META[project.domain].label}
-              {project.timeframe ? ` · ${project.timeframe}` : ''}
-            </p>
-            <h2 className="mt-1 text-2xl font-bold tracking-tight text-text">
-              {project.title}
-            </h2>
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <div>
+              <p className="font-mono text-xs text-secondary">
+                {DOMAIN_META[project.domain].label}
+                {project.timeframe ? ` · ${project.timeframe}` : ''}
+              </p>
+              <div className="mt-1 flex flex-wrap items-center gap-2.5">
+                <h2 className="text-2xl font-bold tracking-tight text-text">
+                  {project.title}
+                </h2>
+
+                {project.links.github && (
+                  <a
+                    href={project.links.github}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-bg px-2.5 py-1 text-xs font-medium text-text transition-colors duration-fast hover:border-accent/50 hover:text-accent"
+                  >
+                    <Github className="h-3.5 w-3.5" />
+                    GitHub
+                  </a>
+                )}
+                {project.links.live && (
+                  <a
+                    href={project.links.live}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-accent/50 bg-accent/10 px-2.5 py-1 text-xs font-medium text-accent transition-colors duration-fast hover:bg-accent/20"
+                  >
+                    <Terminal className="h-3.5 w-3.5" />
+                    Live
+                  </a>
+                )}
+                {project.links.demo && (
+                  <a
+                    href={project.links.demo}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-bg px-2.5 py-1 text-xs font-medium text-text transition-colors duration-fast hover:border-secondary/60"
+                  >
+                    <Play className="h-3.5 w-3.5" />
+                    Demo
+                  </a>
+                )}
+              </div>
+            </div>
           </div>
 
           {!standalone && (
@@ -100,54 +138,16 @@ export function CaseStudyCard({ project, standalone = false }: CaseStudyCardProp
           </div>
         </div>
 
-        {/* 8. Links & 9. Tags */}
-        <div className="mt-6 flex flex-col justify-between gap-4 border-t border-border pt-5 sm:flex-row sm:items-center">
-          <div className="flex flex-wrap items-center gap-2.5">
-            {project.links.github && (
-              <a
-                href={project.links.github}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-bg px-3 py-1.5 text-xs font-medium text-text transition-colors duration-fast hover:border-accent/50"
-              >
-                <Github className="h-3.5 w-3.5" />
-                GitHub
-              </a>
-            )}
-            {project.links.demo && (
-              <a
-                href={project.links.demo}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-bg px-3 py-1.5 text-xs font-medium text-text transition-colors duration-fast hover:border-secondary/60"
-              >
-                <Play className="h-3.5 w-3.5" />
-                Demo
-              </a>
-            )}
-            {project.links.live && (
-              <a
-                href={project.links.live}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-bg px-3 py-1.5 text-xs font-medium text-text transition-colors duration-fast hover:border-accent/50"
-              >
-                <Terminal className="h-3.5 w-3.5" />
-                Live
-              </a>
-            )}
-          </div>
-
-          <div className="flex flex-wrap gap-1.5">
-            {project.tags.map((tag) => (
-              <span
-                key={tag}
-                className="rounded-md border border-border bg-bg px-2 py-0.5 font-mono text-[11px] text-muted"
-              >
-                {tag}
-              </span>
-            ))}
-          </div>
+        {/* 8. Tags */}
+        <div className="mt-6 flex flex-wrap gap-1.5 border-t border-border pt-5">
+          {project.tags.map((tag) => (
+            <span
+              key={tag}
+              className="rounded-md border border-border bg-bg px-2 py-0.5 font-mono text-[11px] text-muted"
+            >
+              {tag}
+            </span>
+          ))}
         </div>
       </div>
     </section>

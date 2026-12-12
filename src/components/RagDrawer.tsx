@@ -368,49 +368,28 @@ export function RagDrawer({ open, onClose }: RagDrawerProps) {
             </div>
           )}
 
-          {messages.map((msg) => {
-            const projectSources = (msg.sources ?? [])
-              .filter((src): src is RagSource & { slug: string } => Boolean(src.slug))
-              .slice(0, 2);
-
-            return (
-              <div
-                key={msg.id}
-                className={`rounded-lg border p-3 text-sm ${
-                  msg.role === 'user'
-                    ? 'ml-8 border-secondary/40 bg-secondary/10 text-text'
-                    : 'mr-4 border-border bg-bg text-text'
-                }`}
-              >
-                {msg.content ? (
-                  msg.role === 'assistant' ? (
-                    <FormattedMessage content={msg.content} onNavigate={onClose} />
-                  ) : (
-                    <p className="whitespace-pre-wrap leading-relaxed">{msg.content}</p>
-                  )
+          {messages.map((msg) => (
+            <div
+              key={msg.id}
+              className={`rounded-lg border p-3 text-sm ${
+                msg.role === 'user'
+                  ? 'ml-8 border-secondary/40 bg-secondary/10 text-text'
+                  : 'mr-4 border-border bg-bg text-text'
+              }`}
+            >
+              {msg.content ? (
+                msg.role === 'assistant' ? (
+                  <FormattedMessage content={msg.content} onNavigate={onClose} />
                 ) : (
-                  <p className="font-mono text-xs text-muted">
-                    {loading ? 'retrieving…' : ''}
-                  </p>
-                )}
-
-                {msg.role === 'assistant' && projectSources.length > 0 && (
-                  <div className="mt-3 flex flex-wrap gap-1.5 border-t border-border pt-2">
-                    {projectSources.map((src) => (
-                      <Link
-                        key={`${msg.id}-${src.slug}`}
-                        href={`/projects/${src.slug}`}
-                        onClick={onClose}
-                        className="rounded border border-accent/40 bg-accent/10 px-2 py-0.5 font-mono text-[10px] text-accent hover:bg-accent/20"
-                      >
-                        /{src.slug}
-                      </Link>
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })}
+                  <p className="whitespace-pre-wrap leading-relaxed">{msg.content}</p>
+                )
+              ) : (
+                <p className="font-mono text-xs text-muted">
+                  {loading ? 'retrieving…' : ''}
+                </p>
+              )}
+            </div>
+          ))}
           <div ref={bottomRef} />
         </div>
 

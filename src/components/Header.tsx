@@ -19,13 +19,16 @@ export function Header() {
         </Link>
 
         <nav aria-label="Primary" className="hidden items-center gap-5 text-sm text-muted md:flex">
+          <Link href="/" className="transition-colors duration-fast hover:text-text">
+            Home
+          </Link>
           <Link href="/#about" className="transition-colors duration-fast hover:text-text">
             About
           </Link>
           <Link href="/#skills" className="transition-colors duration-fast hover:text-text">
             Skills
           </Link>
-          <Link href="/#network" className="transition-colors duration-fast hover:text-text">
+          <Link href="/projects" className="transition-colors duration-fast hover:text-text">
             Projects
           </Link>
           <Link href="/#education" className="transition-colors duration-fast hover:text-text">

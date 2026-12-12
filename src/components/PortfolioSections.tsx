@@ -101,26 +101,26 @@ export function EducationAndCertsSection() {
           </p>
           <h2 className="mt-1 text-2xl font-bold tracking-tight text-text">Education</h2>
 
-          <div className="card-base mt-5 p-6">
-            <div className="flex items-start gap-3">
-              <div className="rounded-lg border border-accent/40 bg-accent/10 p-2 text-accent">
-                <GraduationCap className="h-5 w-5" />
+          <div className="card-base mt-5 space-y-4 p-6">
+            {resume.education.map((edu, idx) => (
+              <div
+                key={edu.degree}
+                className={`flex items-start gap-3 ${
+                  idx > 0 ? 'border-t border-border pt-4' : ''
+                }`}
+              >
+                <div className="rounded-lg border border-accent/40 bg-accent/10 p-2 text-accent">
+                  <GraduationCap className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-semibold text-text">{edu.degree}</h3>
+                  <p className="mt-0.5 text-sm text-muted">{edu.institution}</p>
+                  <p className="mt-1.5 font-mono text-xs text-accent">
+                    {edu.period} · {edu.score}
+                  </p>
+                </div>
               </div>
-              <div>
-                <h3 className="text-base font-semibold text-text">
-                  Bachelor of Technology (B.Tech)
-                </h3>
-                <p className="text-sm text-secondary">
-                  Artificial Intelligence and Data Science
-                </p>
-                <p className="mt-1 text-sm text-muted">
-                  Chandigarh Group of Colleges, Landran · Punjab, India
-                </p>
-                <p className="mt-2 font-mono text-xs text-accent">
-                  2024 – 2028 · Pursuing · 8.74 CGPA (till 4th semester)
-                </p>
-              </div>
-            </div>
+            ))}
           </div>
         </div>
 
@@ -212,20 +212,11 @@ export function GitHubSection() {
       </div>
 
       <div className="card-base mt-5 p-6">
-        <p className="mb-3 font-mono text-xs text-muted">
-          Contribution activity graph
+        <p className="mb-4 text-sm text-muted">
+          Explore my repositories, source code, and project implementations on GitHub.
         </p>
-        <div className="overflow-x-auto rounded-lg border border-border bg-bg p-3">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="https://ghchart.rshah.org/3ddc97/Harshit-Singla-001"
-            alt="Harshit Singla GitHub contribution graph"
-            loading="lazy"
-            className="min-w-[640px] w-full"
-          />
-        </div>
 
-        <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {projects
             .filter((p) => p.links.github && p.links.github !== resume.github)
             .map((p) => (

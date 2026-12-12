@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
+import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { ArrowUpRight, Layers } from 'lucide-react';
 import { DOMAIN_META, projects } from '@/lib/data';
@@ -64,9 +65,18 @@ export function NetworkBento({
           <p className="font-mono text-xs uppercase tracking-wider text-accent">
             03 // Featured Projects
           </p>
-          <h2 className="mt-1 text-2xl font-bold tracking-tight text-text">
-            Featured Projects &amp; Architecture
-          </h2>
+          <div className="mt-1 flex flex-wrap items-center gap-3">
+            <h2 className="text-2xl font-bold tracking-tight text-text">
+              Featured Projects &amp; Architecture
+            </h2>
+            <Link
+              href="/projects"
+              className="inline-flex items-center gap-1 rounded-md border border-border bg-surface px-2.5 py-1 font-mono text-xs text-secondary transition-colors duration-fast hover:border-accent/50 hover:text-accent"
+            >
+              View full showcase
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
         </div>
 
         {/* Domain Filter Chips (shared state across SVG & Bento) */}

@@ -206,11 +206,14 @@ export async function POST(req: NextRequest) {
   const retrieved = retrieveTopChunks(combinedIndex, query, 6, queryEmbedding);
   const sources = extractSources(retrieved);
 
-  // Always include a compact profile baseline so general/personal questions always have core context
+  // Always include a compact profile baseline so general/personal/contact questions always have core context
   const profileBaseline =
-    `Profile Baseline: ${resume.name}, ${resume.tagline} Location: ${resume.location}. ` +
+    `Profile Baseline: ${resume.name} — ${resume.tagline} ` +
+    `Location: ${resume.location}. Email: ${resume.email}. GitHub: ${resume.github}. LinkedIn: ${resume.linkedin}. ` +
     `Education: ${resume.education.map((e) => `${e.degree} at ${e.institution} (${e.period}, ${e.score})`).join('; ')}. ` +
-    `Skills: ${[...resume.skills.languages, ...resume.skills.frameworksAndDb].join(', ')}.`;
+    `Skills: ${[...resume.skills.languages, ...resume.skills.frameworksAndDb, ...resume.skills.systemsAndTools].join(', ')}. ` +
+    `Certifications: ${resume.certifications.join('; ')}. ` +
+    `Achievements: ${resume.achievements.join(' ')}`;
 
   const context = [
     profileBaseline,
