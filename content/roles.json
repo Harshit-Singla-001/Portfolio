@@ -15,7 +15,7 @@
       "React.js & Node.js"
     ],
     "projectSlugs": [
-      "ai-interview-prep",
+      "ai-miniproject",
       "customer-segmentation",
       "task-manager",
       "online-crime-reporting"
@@ -38,7 +38,7 @@
     ],
     "projectSlugs": [
       "customer-segmentation",
-      "ai-interview-prep",
+      "ai-miniproject",
       "python-image-manager",
       "task-manager"
     ]
@@ -61,7 +61,7 @@
     "projectSlugs": [
       "online-crime-reporting",
       "library-management-dbms",
-      "ai-interview-prep",
+      "ai-miniproject",
       "task-manager"
     ]
   },

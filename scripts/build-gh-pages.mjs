@@ -3,27 +3,34 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const root = process.cwd();
-const routeFile = path.join(root, 'src', 'app', 'api', 'chat', 'route.ts');
-const backupFile = path.join(root, '.api-chat-route.ts.bak');
+const apiRoutes = [
+  path.join(root, 'src', 'app', 'api', 'chat', 'route.ts'),
+  path.join(root, 'src', 'app', 'api', 'resume', '[role]', 'route.ts'),
+];
 
 function main() {
-  let backedUp = false;
+  const backups = [];
   try {
     execSync('node scripts/build-rag-index.mjs', { stdio: 'inherit' });
-    if (fs.existsSync(routeFile)) {
-      fs.copyFileSync(routeFile, backupFile);
-      fs.unlinkSync(routeFile);
-      backedUp = true;
+    for (const routeFile of apiRoutes) {
+      if (fs.existsSync(routeFile)) {
+        const backupFile = `${routeFile}.bak`;
+        fs.copyFileSync(routeFile, backupFile);
+        fs.unlinkSync(routeFile);
+        backups.push({ routeFile, backupFile });
+      }
     }
     execSync('npx next build', {
       stdio: 'inherit',
       env: { ...process.env, STATIC_EXPORT: 'true' },
     });
   } finally {
-    if (backedUp && fs.existsSync(backupFile)) {
-      fs.mkdirSync(path.dirname(routeFile), { recursive: true });
-      fs.copyFileSync(backupFile, routeFile);
-      fs.unlinkSync(backupFile);
+    for (const { routeFile, backupFile } of backups) {
+      if (fs.existsSync(backupFile)) {
+        fs.mkdirSync(path.dirname(routeFile), { recursive: true });
+        fs.copyFileSync(backupFile, routeFile);
+        fs.unlinkSync(backupFile);
+      }
     }
   }
 }

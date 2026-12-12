@@ -21,7 +21,7 @@
     "timeframe": "10 Days · Individual"
   },
   {
-    "slug": "ai-interview-prep",
+    "slug": "ai-miniproject",
     "title": "AI Interview Preparation System",
     "domain": "ai",
     "roles": ["ai", "ml", "fs"],

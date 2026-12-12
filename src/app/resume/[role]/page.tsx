@@ -51,7 +51,7 @@ export default function RoleResumePage({ params }: { params: { role: string } })
               </Link>
             ))}
             <a
-              href={`/resumes/${role.pdfFilename}`}
+              href={`/api/resume/${role.id}`}
               download={role.pdfFilename}
               className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-bg px-3 py-1.5 text-xs font-medium text-text hover:border-accent/50"
             >

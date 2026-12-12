@@ -66,7 +66,7 @@ export function ResumeSection() {
             </Link>
 
             <a
-              href={`/resumes/${activeRole.pdfFilename}`}
+              href={`/api/resume/${activeRole.id}`}
               download={activeRole.pdfFilename}
               className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-xs font-semibold text-slate-950 transition-opacity duration-fast hover:opacity-90"
             >
